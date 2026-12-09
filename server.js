@@ -41,6 +41,25 @@ const readBody = async req => {
   return JSON.parse(raw || '{}');
 };
 const clean = (value,max) => typeof value==='string' ? value.trim().slice(0,max) : '';
+const documentDir=path.join(dataDir,'identity-documents');
+fs.mkdirSync(documentDir,{recursive:true});
+const documentPathOk=value=>typeof value==='string'&&/^[0-9a-f-]{36}\.(png|jpg|pdf)$/.test(value);
+const documentProof=(file,expires)=>crypto.createHmac('sha256',adminKey).update(`${file}:${expires}`).digest('hex');
+const documentValid=p=>{
+  if(!documentPathOk(p.documentPath)||!Number.isInteger(p.documentExpires)||p.documentExpires<Date.now()||p.documentExpires>Date.now()+3_600_000||typeof p.documentProof!=='string')return false;
+  const expected=documentProof(p.documentPath,p.documentExpires);
+  return p.documentProof.length===expected.length&&crypto.timingSafeEqual(Buffer.from(p.documentProof),Buffer.from(expected));
+};
+const readDocument=async req=>{
+  const chunks=[];let length=0;
+  for await(const chunk of req){length+=chunk.length;if(length>5*1024*1024)throw new Error('La identificación supera el máximo de 5 MB');chunks.push(chunk);}
+  const bytes=Buffer.concat(chunks),type=(req.headers['content-type']||'').split(';')[0];
+  const allowed={'image/png':'png','image/jpeg':'jpg','application/pdf':'pdf'};
+  if(!allowed[type]||!bytes.length)throw new Error('Usa una imagen PNG, JPG o un PDF');
+  const valid=type==='image/png'?bytes.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex')):type==='image/jpeg'?bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff:bytes.subarray(0,5).toString()==='%PDF-';
+  if(!valid)throw new Error('El archivo no coincide con su formato');
+  return {bytes,extension:allowed[type]};
+};
 const makeBracket = () => {
   const teams=db.prepare("SELECT id FROM teams WHERE status='approved'").all().map(x=>x.id);
   if(teams.length<2) throw new Error('Se necesitan al menos dos equipos aprobados');
@@ -70,11 +89,19 @@ http.createServer(async(req,res)=>{
     const url=new URL(req.url,'http://localhost');
     if(url.pathname.startsWith('/api/')){
       if(req.method==='GET' && url.pathname==='/api/state') return send(res,200,state(authorized(req)));
+      if(req.method==='POST' && url.pathname==='/api/upload-document'){
+        if(getSetting('registrationOpen')==='false')return send(res,403,{error:'Las inscripciones están cerradas'});
+        const file=await readDocument(req),filename=`${crypto.randomUUID()}.${file.extension}`;
+        fs.writeFileSync(path.join(documentDir,filename),file.bytes,{flag:'wx'});
+        const documentExpires=Date.now()+3_600_000;
+        return send(res,201,{documentPath:filename,documentExpires,documentProof:documentProof(filename,documentExpires)});
+      }
       if(req.method==='POST' && url.pathname==='/api/register'){
         if(getSetting('registrationOpen')==='false') return send(res,403,{error:'Las inscripciones están cerradas'});
         const b=await readBody(req), name=clean(b.name,60), tag=clean(b.tag,10), captain=clean(b.captain,60), discord=clean(b.discord,100);
         if(!name || !tag || !captain || !discord || !Array.isArray(b.players) || b.players.length<5 || b.players.length>7) return send(res,400,{error:'Completa el equipo y registra entre 5 y 7 jugadores'});
-        const players=b.players.map(p=>({name:clean(p.name,60),gameId:clean(p.gameId,60),discordId:clean(p.discordId,100),nationalId:clean(p.nationalId,40)}));
+        if(b.players.some(p=>!documentValid(p)))return send(res,400,{error:'Sube la identificación de cada jugador antes de inscribir el equipo'});
+        const players=b.players.map(p=>({name:clean(p.name,60),gameId:clean(p.gameId,60),discordId:clean(p.discordId,100),documentPath:p.documentPath}));
         if(players.some(p=>Object.values(p).some(v=>!v))) return send(res,400,{error:'Completa todos los datos de cada jugador'});
         if(new Set(players.map(p=>p.gameId.toLowerCase())).size!==players.length) return send(res,400,{error:'Los ID de juego no pueden repetirse'});
         const logo=typeof b.logo==='string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.logo) ? b.logo : null;
@@ -83,6 +110,12 @@ http.createServer(async(req,res)=>{
         return send(res,201,{ok:true,message:'Inscripción enviada. Aparecerá cuando la organización la apruebe.'});
       }
       if(!authorized(req)) return send(res,401,{error:'Clave de administración incorrecta'});
+      if(req.method==='GET'&&url.pathname==='/api/admin/document'){
+        const file=url.searchParams.get('path');if(!documentPathOk(file))return send(res,400,{error:'Documento inválido'});
+        const full=path.join(documentDir,file);if(!fs.existsSync(full))return send(res,404,{error:'Documento no encontrado'});
+        res.writeHead(200,{'Content-Type':file.endsWith('.pdf')?'application/pdf':file.endsWith('.png')?'image/png':'image/jpeg','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+        fs.createReadStream(full).pipe(res);return;
+      }
       if(req.method==='POST' && url.pathname==='/api/admin/team'){
         const b=await readBody(req);
         if(!['approved','rejected','pending'].includes(b.status)) return send(res,400,{error:'Estado inválido'});

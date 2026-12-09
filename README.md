@@ -31,6 +31,6 @@ El esquema mantiene privados los documentos y los Discord de los jugadores. El s
 3. La organización cierra inscripciones y genera el bracket aleatorio. La generación cierra el registro y publica los cruces.
 4. La organización carga marcadores y ganadores; los vencedores avanzan automáticamente.
 
-Los números de identificación nacional y Discord de jugadores solo se entregan al panel de administración. Para usar el sitio en Internet con datos reales, configúralo detrás de HTTPS, protege la clave de administración y establece una política de privacidad y retención de datos acorde a tu país.
+Cada jugador adjunta una foto PNG/JPG o un PDF de su identificación, de hasta 5 MB. Los archivos se guardan en el bucket privado `identity-documents`; solo se abren desde el panel de administración autenticado. Los Discord de jugadores tampoco se muestran públicamente. Antes de recopilar documentos reales, publica una política de privacidad y define cuánto tiempo los conservarás.
 
 El fondo de arena fue generado para este proyecto a partir de las referencias visuales compartidas. El logotipo y el póster originales siguen siendo referencias de identidad; el fondo no incluye personajes.

@@ -32,6 +32,10 @@ insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
 values ('team-logos','team-logos',true,5242880,array['image/png','image/jpeg','image/webp'])
 on conflict (id) do update set file_size_limit=excluded.file_size_limit,allowed_mime_types=excluded.allowed_mime_types;
 
+insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
+values ('identity-documents','identity-documents',false,5242880,array['image/png','image/jpeg','application/pdf'])
+on conflict (id) do update set public=false,file_size_limit=excluded.file_size_limit,allowed_mime_types=excluded.allowed_mime_types;
+
 alter table public.teams enable row level security;
 alter table public.matches enable row level security;
 alter table public.settings enable row level security;
