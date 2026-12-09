@@ -49,36 +49,6 @@ async function state(admin: boolean) {
   };
 }
 const clean = (value: unknown, max: number) => typeof value === 'string' ? value.trim().slice(0, max) : '';
-const documentPathOk = (value: unknown) => typeof value === 'string' && /^[0-9a-f-]{36}\.(png|jpg|pdf)$/.test(value);
-async function documentProof(file: string, expires: number) {
-  const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const signature = new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(`${file}:${expires}`)));
-  return Array.from(signature, byte => byte.toString(16).padStart(2, '0')).join('');
-}
-async function documentValid(player: any) {
-  if (!documentPathOk(player.documentPath) || !Number.isInteger(player.documentExpires) || player.documentExpires < Date.now() || player.documentExpires > Date.now() + 3_600_000 || typeof player.documentProof !== 'string') return false;
-  const expected = await documentProof(player.documentPath, player.documentExpires);
-  if (player.documentProof.length !== expected.length) return false;
-  let mismatch = 0;
-  for (let i = 0; i < expected.length; i++) mismatch |= expected.charCodeAt(i) ^ player.documentProof.charCodeAt(i);
-  return mismatch === 0;
-}
-async function uploadDocument(req: Request) {
-  const type = (req.headers.get('content-type') || '').split(';')[0];
-  const allowed: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'application/pdf': 'pdf' };
-  if (!allowed[type]) throw new Error('Usa una imagen PNG, JPG o un PDF');
-  if (Number(req.headers.get('content-length')) > 5 * 1024 * 1024) throw new Error('La identificación supera el máximo de 5 MB');
-  const bytes = new Uint8Array(await req.arrayBuffer());
-  if (!bytes.length || bytes.length > 5 * 1024 * 1024) throw new Error('La identificación supera el máximo de 5 MB');
-  const valid = type === 'image/png' ? [137,80,78,71,13,10,26,10].every((byte, i) => bytes[i] === byte) : type === 'image/jpeg' ? bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 : new TextDecoder().decode(bytes.slice(0, 5)) === '%PDF-';
-  if (!valid) throw new Error('El archivo no coincide con su formato');
-  const filename = `${crypto.randomUUID()}.${allowed[type]}`;
-  const response = await fetch(`${supabaseUrl}/storage/v1/object/identity-documents/${filename}`, { method: 'POST', headers: { ...headers, 'Content-Type': type }, body: bytes });
-  if (!response.ok) throw new Error('No se pudo guardar la identificación');
-  const documentExpires = Date.now() + 3_600_000;
-  return { documentPath: filename, documentExpires, documentProof: await documentProof(filename, documentExpires) };
-}
 async function uploadLogo(data: unknown) {
   if (typeof data !== 'string') return null;
   const match = data.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
@@ -105,14 +75,10 @@ Deno.serve(async req => {
   try {
     const path = new URL(req.url).pathname.split('/league-api').pop();
     if (req.method === 'GET' && path === '/api/state') return json(req, 200, await state(authorized(req)));
-    if (req.method === 'POST' && path === '/api/upload-document') {
-      if (await setting('registrationOpen') === 'false') return json(req, 403, { error: 'Las inscripciones están cerradas' });
-      return json(req, 201, await uploadDocument(req));
-    }
     if (req.method === 'POST' && path === '/api/register') {
       if (await setting('registrationOpen') === 'false') return json(req, 403, { error: 'Las inscripciones están cerradas' });
       const b = await body(req), name = clean(b.name, 60), tag = clean(b.tag, 10), captain = clean(b.captain, 60), discord = clean(b.discord, 100);
-      if (!name || !tag || !captain || !discord || !Array.isArray(b.players) || b.players.length < 5 || b.players.length > 7) return json(req, 400, { error: 'Completa el equipo y registra entre 5 y 10 jugadores' });
+      if (!name || !tag || !captain || !discord || !Array.isArray(b.players) || b.players.length < 5 || b.players.length > 10) return json(req, 400, { error: 'Completa el equipo y registra entre 5 y 10 jugadores' });
       const players = b.players.map((p: any) => ({ name: clean(p.name, 60), gameId: clean(p.gameId, 60), discordId: clean(p.discordId, 100), documentNumber: clean(p.documentNumber, 20) }));
       if (players.some((p: any) => Object.values(p).some(v => !v))) return json(req, 400, { error: 'Completa todos los datos de cada jugador' });
       if (players.some((p: any) => !/^[0-9]{1,20}$/.test(p.documentNumber))) return json(req, 400, { error: 'El número de identificación debe contener solo dígitos' });
@@ -122,13 +88,6 @@ Deno.serve(async req => {
       return json(req, 201, { ok: true, message: 'Inscripción enviada. Aparecerá cuando la organización la apruebe.' });
     }
     if (!authorized(req)) return json(req, 401, { error: 'Contraseña de administración incorrecta' });
-    if (req.method === 'GET' && path === '/api/admin/document') {
-      const file = new URL(req.url).searchParams.get('path');
-      if (!documentPathOk(file)) return json(req, 400, { error: 'Documento inválido' });
-      const download = await fetch(`${supabaseUrl}/storage/v1/object/authenticated/identity-documents/${file}`, { headers });
-      if (!download.ok) return json(req, 404, { error: 'Documento no encontrado' });
-      return new Response(download.body, { status: 200, headers: { ...cors(req), 'Content-Type': download.headers.get('content-type') || 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
-    }
     if (req.method === 'POST' && path === '/api/admin/team') {
       const b = await body(req);
       if (!['approved', 'rejected', 'pending'].includes(b.status)) return json(req, 400, { error: 'Estado inválido' });
