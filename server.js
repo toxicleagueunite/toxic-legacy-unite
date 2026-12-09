@@ -9,7 +9,7 @@ if (fs.existsSync(envPath)) for (const line of fs.readFileSync(envPath, 'utf8').
   const match = line.match(/^([A-Z_]+)=(.*)$/);
   if (match && !process.env[match[1]]) process.env[match[1]] = match[2].trim();
 }
-if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+if (process.env.SUPABASE_URL && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
   require('./server-cloud');
   return;
 }
@@ -112,4 +112,4 @@ http.createServer(async(req,res)=>{
     res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','X-Content-Type-Options':'nosniff'});
     fs.createReadStream(file).pipe(res);
   } catch(e) { send(res,400,{error:e.message||'Error inesperado'}); }
-}).listen(process.env.PORT||3000,()=>console.log(`Toxic Legacy: http://localhost:${process.env.PORT||3000}\nClave admin: ${adminKey}`));
+}).listen(process.env.PORT||3000,()=>console.log(`Toxic Legacy: http://localhost:${process.env.PORT||3000}\n${process.env.ADMIN_KEY?'Clave admin configurada en .env':`Clave admin: ${adminKey}`}`));

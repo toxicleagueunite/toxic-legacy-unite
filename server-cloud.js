@@ -8,9 +8,10 @@ const keyPath=path.join(dataDir,'admin-key.txt');
 if(!fs.existsSync(keyPath))fs.writeFileSync(keyPath,crypto.randomBytes(18).toString('hex'),{flag:'wx'});
 const adminKey=(process.env.ADMIN_KEY||fs.readFileSync(keyPath,'utf8')).trim();
 const base=process.env.SUPABASE_URL.replace(/\/$/,'')+'/rest/v1';
-const secret=process.env.SUPABASE_SERVICE_ROLE_KEY;
+const secret=process.env.SUPABASE_SECRET_KEY||process.env.SUPABASE_SERVICE_ROLE_KEY;
+const authHeaders=secret.startsWith('sb_secret_')?{apikey:secret}:{apikey:secret,Authorization:`Bearer ${secret}`};
 const db=async(route,method='GET',body,prefer='return=representation')=>{
-  const res=await fetch(base+route,{method,headers:{apikey:secret,Authorization:`Bearer ${secret}`,'Content-Type':'application/json',Prefer:prefer},body:body===undefined?undefined:JSON.stringify(body)});
+  const res=await fetch(base+route,{method,headers:{...authHeaders,'Content-Type':'application/json',Prefer:prefer},body:body===undefined?undefined:JSON.stringify(body)});
   const raw=await res.text();let out;try{out=raw?JSON.parse(raw):null;}catch{out=raw;}
   if(!res.ok)throw new Error(out?.message||out?.error||'Error de Supabase');return out;
 };
@@ -26,6 +27,16 @@ const send=(res,code,body)=>{res.writeHead(code,{'Content-Type':'application/jso
 const authorized=req=>{const given=req.headers['x-admin-key'];return typeof given==='string'&&given.length===adminKey.length&&crypto.timingSafeEqual(Buffer.from(given),Buffer.from(adminKey));};
 const readBody=async req=>{let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>3_000_000)throw new Error('Solicitud demasiado grande');}return JSON.parse(raw||'{}');};
 const clean=(value,max)=>typeof value==='string'?value.trim().slice(0,max):'';
+const uploadLogo=async data=>{
+  if(typeof data!=='string')return null;
+  const match=data.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
+  if(!match||data.length>=1_400_000)return null;
+  const type=match[1], extension=type==='jpeg'?'jpg':type;
+  const filename=`${crypto.randomUUID()}.${extension}`;
+  const res=await fetch(`${process.env.SUPABASE_URL.replace(/\/$/,'')}/storage/v1/object/team-logos/${filename}`,{method:'POST',headers:{...authHeaders,'Content-Type':`image/${type}`,'Cache-Control':'3600'},body:Buffer.from(match[2],'base64')});
+  if(!res.ok){const error=await res.text();throw new Error(`No se pudo guardar el logo: ${error.slice(0,200)}`);}
+  return `${process.env.SUPABASE_URL.replace(/\/$/,'')}/storage/v1/object/public/team-logos/${filename}`;
+};
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.svg':'image/svg+xml'};
 http.createServer(async(req,res)=>{
   try{
@@ -39,7 +50,7 @@ http.createServer(async(req,res)=>{
         const players=b.players.map(p=>({name:clean(p.name,60),gameId:clean(p.gameId,60),discordId:clean(p.discordId,100),nationalId:clean(p.nationalId,40)}));
         if(players.some(p=>Object.values(p).some(v=>!v)))return send(res,400,{error:'Completa todos los datos de cada jugador'});
         if(new Set(players.map(p=>p.gameId.toLowerCase())).size!==players.length)return send(res,400,{error:'Los ID de juego no pueden repetirse'});
-        const logo=typeof b.logo==='string'&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.logo)&&b.logo.length<1_400_000?b.logo:null;
+        const logo=await uploadLogo(b.logo);
         await db('/teams','POST',{name,tag,captain,discord,logo,players,status:'pending'});
         return send(res,201,{ok:true,message:'Inscripción enviada. Aparecerá cuando la organización la apruebe.'});
       }
@@ -68,4 +79,4 @@ http.createServer(async(req,res)=>{
     if(!file.startsWith(path.join(root,'public')+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);return res.end('No encontrado');}
     res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','X-Content-Type-Options':'nosniff'});fs.createReadStream(file).pipe(res);
   }catch(e){send(res,400,{error:e.message||'Error inesperado'});}
-}).listen(process.env.PORT||3000,()=>console.log(`Toxic Legacy + Supabase: http://localhost:${process.env.PORT||3000}\nClave admin: ${adminKey}`));
+}).listen(process.env.PORT||3000,()=>console.log(`Toxic Legacy + Supabase: http://localhost:${process.env.PORT||3000}\n${process.env.ADMIN_KEY?'Clave admin configurada en .env':`Clave admin: ${adminKey}`}`));

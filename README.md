@@ -17,8 +17,8 @@ La primera vez que inicia, el servidor crea una clave de administración en `dat
 ## Supabase
 
 1. Crea un proyecto de Supabase y ejecuta [supabase/schema.sql](supabase/schema.sql) en su SQL Editor.
-2. Copia `.env.example` a `.env` y completa `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` con los valores del proyecto.
-3. Reinicia `node server.js`. Cuando ambas variables están presentes, el servidor utiliza Supabase en lugar de SQLite. La clave `service_role` debe permanecer **solo en el servidor**; nunca la pongas en `public/` ni la subas a GitHub.
+2. Copia `.env.example` a `.env` y completa `SUPABASE_URL` y `SUPABASE_SECRET_KEY` con los valores del proyecto.
+3. Reinicia `node server.js`. Cuando ambas variables están presentes, el servidor utiliza Supabase en lugar de SQLite. La clave secreta debe permanecer **solo en el servidor**; nunca la pongas en `public/` ni la subas a GitHub. Los logos se guardan en el bucket público `team-logos`; los documentos de identidad permanecen en la tabla privada.
 
 El esquema mantiene privados los documentos y los Discord de los jugadores. El servidor solo entrega al público los equipos aprobados, los nombres e ID de juego. No hay datos locales que migrar en el estado actual del proyecto: la base SQLite tiene cero equipos y cero partidas.
 
