@@ -37,7 +37,7 @@ const authorized = req => {
 };
 const readBody = async req => {
   let raw='';
-  for await (const chunk of req) { raw+=chunk; if (raw.length>3_000_000) throw new Error('Solicitud demasiado grande'); }
+  for await (const chunk of req) { raw+=chunk; if (raw.length>7_500_000) throw new Error('Solicitud demasiado grande'); }
   return JSON.parse(raw || '{}');
 };
 const clean = (value,max) => typeof value==='string' ? value.trim().slice(0,max) : '';
@@ -77,7 +77,8 @@ http.createServer(async(req,res)=>{
         const players=b.players.map(p=>({name:clean(p.name,60),gameId:clean(p.gameId,60),discordId:clean(p.discordId,100),nationalId:clean(p.nationalId,40)}));
         if(players.some(p=>Object.values(p).some(v=>!v))) return send(res,400,{error:'Completa todos los datos de cada jugador'});
         if(new Set(players.map(p=>p.gameId.toLowerCase())).size!==players.length) return send(res,400,{error:'Los ID de juego no pueden repetirse'});
-        const logo=typeof b.logo==='string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.logo) && b.logo.length<1_400_000 ? b.logo : null;
+        const logo=typeof b.logo==='string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.logo) ? b.logo : null;
+        if (logo && Buffer.from(logo.split(',')[1],'base64').length>5*1024*1024) return send(res,400,{error:'El logo supera el máximo de 5 MB'});
         db.prepare('INSERT INTO teams VALUES (?,?,?,?,?,?,?,?,?)').run(crypto.randomUUID(),name,tag,captain,discord,logo,JSON.stringify(players),'pending',new Date().toISOString());
         return send(res,201,{ok:true,message:'Inscripción enviada. Aparecerá cuando la organización la apruebe.'});
       }

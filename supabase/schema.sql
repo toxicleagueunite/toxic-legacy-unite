@@ -29,8 +29,8 @@ create table if not exists public.settings (
 insert into public.settings(key,value) values ('registrationOpen','true'),('bracketPublished','false') on conflict (key) do nothing;
 
 insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
-values ('team-logos','team-logos',true,1048576,array['image/png','image/jpeg','image/webp'])
-on conflict (id) do nothing;
+values ('team-logos','team-logos',true,5242880,array['image/png','image/jpeg','image/webp'])
+on conflict (id) do update set file_size_limit=excluded.file_size_limit,allowed_mime_types=excluded.allowed_mime_types;
 
 alter table public.teams enable row level security;
 alter table public.matches enable row level security;

@@ -52,9 +52,10 @@ const clean = (value: unknown, max: number) => typeof value === 'string' ? value
 async function uploadLogo(data: unknown) {
   if (typeof data !== 'string') return null;
   const match = data.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
-  if (!match || data.length >= 1_400_000) return null;
+  if (!match) return null;
   const binary = atob(match[2]);
   const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+  if (bytes.length > 5 * 1024 * 1024) throw new Error('El logo supera el máximo de 5 MB');
   const extension = match[1] === 'jpeg' ? 'jpg' : match[1];
   const filename = `${crypto.randomUUID()}.${extension}`;
   const response = await fetch(`${supabaseUrl}/storage/v1/object/team-logos/${filename}`, {
@@ -65,7 +66,7 @@ async function uploadLogo(data: unknown) {
 }
 async function body(req: Request) {
   const raw = await req.text();
-  if (raw.length > 3_000_000) throw new Error('Solicitud demasiado grande');
+  if (raw.length > 7_500_000) throw new Error('Solicitud demasiado grande');
   return JSON.parse(raw || '{}');
 }
 

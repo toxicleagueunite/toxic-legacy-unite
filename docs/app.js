@@ -17,7 +17,7 @@ function addPlayer(){
 }
 for(let i=0;i<5;i++)addPlayer();
 $('#addPlayer').addEventListener('click',addPlayer);
-$('#logoInput').addEventListener('change',e=>{const file=e.target.files[0];if(!file)return;if(file.size>1_000_000){alert('El logo debe pesar menos de 1 MB');e.target.value='';return;}const reader=new FileReader();reader.onload=()=>{logo=reader.result;$('#logoPreview').innerHTML=`<img src="${logo}" alt="Vista previa del logo">`;};reader.readAsDataURL(file);});
+$('#logoInput').addEventListener('change',e=>{const file=e.target.files[0];if(!file)return;if(file.size>5*1024*1024){alert('El logo debe pesar máximo 5 MB');e.target.value='';return;}const reader=new FileReader();reader.onload=()=>{logo=reader.result;$('#logoPreview').innerHTML=`<img src="${logo}" alt="Vista previa del logo">`;};reader.readAsDataURL(file);});
 $('#registrationForm').addEventListener('submit',async e=>{
   e.preventDefault();const form=e.currentTarget,msg=$('#formMessage'),submit=$('#submitButton');msg.textContent='Enviando inscripción…';msg.classList.remove('error');submit.disabled=true;
   const players=[...$('#playersFields').children].map(el=>({name:el.querySelector('[name=playerName]').value.trim(),gameId:el.querySelector('[name=gameId]').value.trim(),discordId:el.querySelector('[name=discordId]').value.trim(),nationalId:el.querySelector('[name=nationalId]').value.trim()}));

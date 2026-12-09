@@ -25,15 +25,17 @@ const state=async admin=>{
 };
 const send=(res,code,body)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(body));};
 const authorized=req=>{const given=req.headers['x-admin-key'];return typeof given==='string'&&given.length===adminKey.length&&crypto.timingSafeEqual(Buffer.from(given),Buffer.from(adminKey));};
-const readBody=async req=>{let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>3_000_000)throw new Error('Solicitud demasiado grande');}return JSON.parse(raw||'{}');};
+const readBody=async req=>{let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>7_500_000)throw new Error('Solicitud demasiado grande');}return JSON.parse(raw||'{}');};
 const clean=(value,max)=>typeof value==='string'?value.trim().slice(0,max):'';
 const uploadLogo=async data=>{
   if(typeof data!=='string')return null;
   const match=data.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
-  if(!match||data.length>=1_400_000)return null;
+  if(!match)return null;
+  const bytes=Buffer.from(match[2],'base64');
+  if(bytes.length>5*1024*1024)throw new Error('El logo supera el máximo de 5 MB');
   const type=match[1], extension=type==='jpeg'?'jpg':type;
   const filename=`${crypto.randomUUID()}.${extension}`;
-  const res=await fetch(`${process.env.SUPABASE_URL.replace(/\/$/,'')}/storage/v1/object/team-logos/${filename}`,{method:'POST',headers:{...authHeaders,'Content-Type':`image/${type}`,'Cache-Control':'3600'},body:Buffer.from(match[2],'base64')});
+  const res=await fetch(`${process.env.SUPABASE_URL.replace(/\/$/,'')}/storage/v1/object/team-logos/${filename}`,{method:'POST',headers:{...authHeaders,'Content-Type':`image/${type}`,'Cache-Control':'3600'},body:bytes});
   if(!res.ok){const error=await res.text();throw new Error(`No se pudo guardar el logo: ${error.slice(0,200)}`);}
   return `${process.env.SUPABASE_URL.replace(/\/$/,'')}/storage/v1/object/public/team-logos/${filename}`;
 };

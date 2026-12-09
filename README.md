@@ -26,7 +26,7 @@ El esquema mantiene privados los documentos y los Discord de los jugadores. El s
 
 ## Flujo
 
-1. Un capitán registra el equipo y entre 5 y 7 jugadores. Puede subir un logo PNG, JPG o WebP de hasta 1 MB.
+1. Un capitán registra el equipo y entre 5 y 7 jugadores. Puede subir un logo PNG, JPG o WebP de hasta 5 MB.
 2. La organización revisa la solicitud y la aprueba. Solo entonces el equipo aparece públicamente.
 3. La organización cierra inscripciones y genera el bracket aleatorio. La generación cierra el registro y publica los cruces.
 4. La organización carga marcadores y ganadores; los vencedores avanzan automáticamente.
