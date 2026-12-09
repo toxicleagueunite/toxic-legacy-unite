@@ -1,0 +1,2 @@
+[functions.league-api]
+verify_jwt = false

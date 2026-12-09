@@ -75,8 +75,8 @@ http.createServer(async(req,res)=>{
       return send(res,404,{error:'Ruta no encontrada'});
     }
     const requested=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname).replace(/^\/+/, '');
-    const file=path.resolve(root,'public',requested);
-    if(!file.startsWith(path.join(root,'public')+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);return res.end('No encontrado');}
+    const file=path.resolve(root,'docs',requested);
+    if(!file.startsWith(path.join(root,'docs')+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);return res.end('No encontrado');}
     res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','X-Content-Type-Options':'nosniff'});fs.createReadStream(file).pipe(res);
   }catch(e){send(res,400,{error:e.message||'Error inesperado'});}
 }).listen(process.env.PORT||3000,()=>console.log(`Toxic Legacy + Supabase: http://localhost:${process.env.PORT||3000}\n${process.env.ADMIN_KEY?'Clave admin configurada en .env':`Clave admin: ${adminKey}`}`));

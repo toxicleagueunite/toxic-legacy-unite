@@ -1,10 +1,11 @@
 const $=s=>document.querySelector(s);
+const apiBase=location.hostname==='toxicleagueunite.github.io'?'https://lqpalrxmfzcqvtkbbwew.supabase.co/functions/v1/league-api':'';
 const escapeHtml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let state={teams:[],matches:[],registrationOpen:true,bracketPublished:false};
 let adminKey='';
 let logo=null;
 const api=async(path,method='GET',body,admin=false)=>{
-  const res=await fetch(path,{method,headers:{...(body?{'Content-Type':'application/json'}:{}),...(admin?{'x-admin-key':adminKey}:{})},body:body?JSON.stringify(body):undefined});
+  const res=await fetch(apiBase+path,{method,headers:{...(body?{'Content-Type':'application/json'}:{}),...(admin?{'x-admin-key':adminKey}:{})},body:body?JSON.stringify(body):undefined});
   const data=await res.json(); if(!res.ok)throw new Error(data.error||'Error de conexión'); return data;
 };
 function addPlayer(){
