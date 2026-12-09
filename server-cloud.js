@@ -73,10 +73,10 @@ http.createServer(async(req,res)=>{
       if(req.method==='POST'&&url.pathname==='/api/register'){
         if(await setting('registrationOpen')==='false')return send(res,403,{error:'Las inscripciones están cerradas'});
         const b=await readBody(req),name=clean(b.name,60),tag=clean(b.tag,10),captain=clean(b.captain,60),discord=clean(b.discord,100);
-        if(!name||!tag||!captain||!discord||!Array.isArray(b.players)||b.players.length<5||b.players.length>7)return send(res,400,{error:'Completa el equipo y registra entre 5 y 7 jugadores'});
-        if(b.players.some(p=>!documentValid(p)))return send(res,400,{error:'Sube la identificación de cada jugador antes de inscribir el equipo'});
-        const players=b.players.map(p=>({name:clean(p.name,60),gameId:clean(p.gameId,60),discordId:clean(p.discordId,100),documentPath:p.documentPath}));
+        if(!name||!tag||!captain||!discord||!Array.isArray(b.players)||b.players.length<5||b.players.length>10)return send(res,400,{error:'Completa el equipo y registra entre 5 y 10 jugadores'});
+        const players=b.players.map(p=>({name:clean(p.name,60),gameId:clean(p.gameId,60),discordId:clean(p.discordId,100),documentNumber:clean(p.documentNumber,20)}));
         if(players.some(p=>Object.values(p).some(v=>!v)))return send(res,400,{error:'Completa todos los datos de cada jugador'});
+        if(players.some(p=>!/^[0-9]{1,20}$/.test(p.documentNumber)))return send(res,400,{error:'El número de identificación debe contener solo dígitos'});
         if(new Set(players.map(p=>p.gameId.toLowerCase())).size!==players.length)return send(res,400,{error:'Los ID de juego no pueden repetirse'});
         const logo=await uploadLogo(b.logo);
         await db('/teams','POST',{name,tag,captain,discord,logo,players,status:'pending'});
