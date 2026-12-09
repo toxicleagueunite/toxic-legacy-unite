@@ -38,7 +38,7 @@ async function load(){try{state=await api('/api/state');render();}catch(err){con
 $('#menuButton').addEventListener('click',()=>$('.site-header nav').classList.toggle('open'));
 document.querySelectorAll('.site-header nav a').forEach(a=>a.addEventListener('click',()=>$('.site-header nav').classList.remove('open')));
 $('#year').textContent=new Date().getFullYear();
-$('#adminOpen').addEventListener('click',()=>$('#adminDialog').showModal());$('#adminClose').addEventListener('click',()=>$('#adminDialog').close());
+$('#adminClose').addEventListener('click',()=>$('#adminDialog').close());
 $('#adminHeaderOpen').addEventListener('click',()=>$('#adminDialog').showModal());
 $('#adminLogin').addEventListener('click',async()=>{adminKey=$('#adminKey').value.trim();try{state=await api('/api/state','GET',null,true);$('#adminMessage').textContent='';$('#adminPanel').hidden=false;render();renderAdmin();}catch(err){$('#adminMessage').textContent=err.message;$('#adminMessage').classList.add('error');}});
 function renderAdmin(){
