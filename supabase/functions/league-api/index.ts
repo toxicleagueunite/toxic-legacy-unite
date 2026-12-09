@@ -74,7 +74,10 @@ Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
   try {
     const path = new URL(req.url).pathname.split('/league-api').pop();
-    if (req.method === 'GET' && path === '/api/state') return json(req, 200, await state(authorized(req)));
+    if (req.method === 'GET' && path === '/api/state') {
+      if (req.headers.has('x-admin-key') && !authorized(req)) return json(req, 401, { error: 'Contraseña de administración incorrecta' });
+      return json(req, 200, await state(authorized(req)));
+    }
     if (req.method === 'POST' && path === '/api/register') {
       if (await setting('registrationOpen') === 'false') return json(req, 403, { error: 'Las inscripciones están cerradas' });
       const b = await body(req), name = clean(b.name, 60), tag = clean(b.tag, 10), captain = clean(b.captain, 60), discord = clean(b.discord, 100);

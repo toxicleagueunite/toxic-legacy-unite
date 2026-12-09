@@ -69,7 +69,10 @@ http.createServer(async(req,res)=>{
   try {
     const url=new URL(req.url,'http://localhost');
     if(url.pathname.startsWith('/api/')){
-      if(req.method==='GET' && url.pathname==='/api/state') return send(res,200,state(authorized(req)));
+      if(req.method==='GET' && url.pathname==='/api/state') {
+        if(Object.hasOwn(req.headers,'x-admin-key')&&!authorized(req))return send(res,401,{error:'Contraseña de administración incorrecta'});
+        return send(res,200,state(authorized(req)));
+      }
       if(req.method==='POST' && url.pathname==='/api/register'){
         if(getSetting('registrationOpen')==='false') return send(res,403,{error:'Las inscripciones están cerradas'});
         const b=await readBody(req), name=clean(b.name,60), tag=clean(b.tag,10), captain=clean(b.captain,60), discord=clean(b.discord,100);
