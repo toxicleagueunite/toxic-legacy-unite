@@ -91,6 +91,17 @@ Deno.serve(async req => {
       return json(req, 201, { ok: true, message: 'Inscripción enviada. Aparecerá cuando la organización la apruebe.' });
     }
     if (!authorized(req)) return json(req, 401, { error: 'Contraseña de administración incorrecta' });
+    if (req.method === 'POST' && path === '/api/admin/team/edit') {
+      const b = await body(req), name = clean(b.name, 60), tag = clean(b.tag, 10), captain = clean(b.captain, 60), discord = clean(b.discord, 100);
+      if (!(await db(`/teams?id=eq.${encodeURIComponent(b.id)}&select=id`)).length) return json(req, 404, { error: 'Equipo no encontrado' });
+      if (!name || !tag || !captain || !discord || !Array.isArray(b.players) || b.players.length < 5 || b.players.length > 10) return json(req, 400, { error: 'Completa el equipo y registra entre 5 y 10 jugadores' });
+      const players = b.players.map((p: any) => ({ name: clean(p.name, 60), gameId: clean(p.gameId, 60), discordId: clean(p.discordId, 100), documentNumber: clean(p.documentNumber, 20) }));
+      if (players.some((p: any) => Object.values(p).some(v => !v))) return json(req, 400, { error: 'Completa todos los datos de cada jugador' });
+      if (players.some((p: any) => !/^[0-9]{1,20}$/.test(p.documentNumber))) return json(req, 400, { error: 'El número de identificación debe contener solo dígitos' });
+      if (new Set(players.map((p: any) => p.gameId.toLowerCase())).size !== players.length) return json(req, 400, { error: 'Los ID de juego no pueden repetirse' });
+      await db(`/teams?id=eq.${encodeURIComponent(b.id)}`, 'PATCH', { name, tag, captain, discord, players });
+      return json(req, 200, await state(true));
+    }
     if (req.method === 'POST' && path === '/api/admin/team') {
       const b = await body(req);
       if (!['approved', 'rejected', 'pending'].includes(b.status)) return json(req, 400, { error: 'Estado inválido' });

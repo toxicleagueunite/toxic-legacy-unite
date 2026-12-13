@@ -87,6 +87,17 @@ http.createServer(async(req,res)=>{
         return send(res,201,{ok:true,message:'Inscripción enviada. Aparecerá cuando la organización la apruebe.'});
       }
       if(!authorized(req)) return send(res,401,{error:'Clave de administración incorrecta'});
+      if(req.method==='POST' && url.pathname==='/api/admin/team/edit'){
+        const b=await readBody(req),name=clean(b.name,60),tag=clean(b.tag,10),captain=clean(b.captain,60),discord=clean(b.discord,100);
+        if(!db.prepare('SELECT id FROM teams WHERE id=?').get(b.id))return send(res,404,{error:'Equipo no encontrado'});
+        if(!name||!tag||!captain||!discord||!Array.isArray(b.players)||b.players.length<5||b.players.length>10)return send(res,400,{error:'Completa el equipo y registra entre 5 y 10 jugadores'});
+        const players=b.players.map(p=>({name:clean(p.name,60),gameId:clean(p.gameId,60),discordId:clean(p.discordId,100),documentNumber:clean(p.documentNumber,20)}));
+        if(players.some(p=>Object.values(p).some(v=>!v)))return send(res,400,{error:'Completa todos los datos de cada jugador'});
+        if(players.some(p=>!/^[0-9]{1,20}$/.test(p.documentNumber)))return send(res,400,{error:'El número de identificación debe contener solo dígitos'});
+        if(new Set(players.map(p=>p.gameId.toLowerCase())).size!==players.length)return send(res,400,{error:'Los ID de juego no pueden repetirse'});
+        db.prepare('UPDATE teams SET name=?,tag=?,captain=?,discord=?,players=? WHERE id=?').run(name,tag,captain,discord,JSON.stringify(players),b.id);
+        return send(res,200,state(true));
+      }
       if(req.method==='POST' && url.pathname==='/api/admin/team'){
         const b=await readBody(req);
         if(!['approved','rejected','pending'].includes(b.status)) return send(res,400,{error:'Estado inválido'});
