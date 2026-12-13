@@ -91,11 +91,12 @@ http.createServer(async(req,res)=>{
         const b=await readBody(req),name=clean(b.name,60),tag=clean(b.tag,10),captain=clean(b.captain,60),discord=clean(b.discord,100);
         const existing=db.prepare('SELECT id,logo FROM teams WHERE id=?').get(b.id);
         if(!existing)return send(res,404,{error:'Equipo no encontrado'});
-        if(!name||!tag||!captain||!discord||!Array.isArray(b.players)||b.players.length<5||b.players.length>10)return send(res,400,{error:'Completa el equipo y registra entre 5 y 10 jugadores'});
+        if(!name||!tag||!captain||!discord)return send(res,400,{error:'Completa nombre, TAG, capitán y Discord del equipo'});
+        if(!Array.isArray(b.players)||b.players.length<5||b.players.length>10)return send(res,400,{error:'El equipo debe tener entre 5 y 10 integrantes'});
         const players=b.players.map(p=>({name:clean(p.name,60),gameId:clean(p.gameId,60),discordId:clean(p.discordId,100),documentNumber:clean(p.documentNumber,20)}));
-        if(players.some(p=>Object.values(p).some(v=>!v)))return send(res,400,{error:'Completa todos los datos de cada jugador'});
-        if(players.some(p=>!/^[0-9]{1,20}$/.test(p.documentNumber)))return send(res,400,{error:'El número de identificación debe contener solo dígitos'});
-        if(new Set(players.map(p=>p.gameId.toLowerCase())).size!==players.length)return send(res,400,{error:'Los ID de juego no pueden repetirse'});
+        if(players.some(p=>p.documentNumber && !/^[0-9]{1,20}$/.test(p.documentNumber)))return send(res,400,{error:'El número de identificación debe contener solo dígitos'});
+        const gameIds=players.map(p=>p.gameId.toLowerCase()).filter(Boolean);
+        if(new Set(gameIds).size!==gameIds.length)return send(res,400,{error:'Los ID de juego no pueden repetirse'});
         let logo=existing.logo;
         if(b.logo!==undefined){
           if(typeof b.logo!=='string'||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.logo))return send(res,400,{error:'Formato de logo inválido'});

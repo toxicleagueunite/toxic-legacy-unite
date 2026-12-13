@@ -94,11 +94,12 @@ Deno.serve(async req => {
     if (req.method === 'POST' && path === '/api/admin/team/edit') {
       const b = await body(req), name = clean(b.name, 60), tag = clean(b.tag, 10), captain = clean(b.captain, 60), discord = clean(b.discord, 100);
       if (!(await db(`/teams?id=eq.${encodeURIComponent(b.id)}&select=id`)).length) return json(req, 404, { error: 'Equipo no encontrado' });
-      if (!name || !tag || !captain || !discord || !Array.isArray(b.players) || b.players.length < 5 || b.players.length > 10) return json(req, 400, { error: 'Completa el equipo y registra entre 5 y 10 jugadores' });
+      if (!name || !tag || !captain || !discord) return json(req, 400, { error: 'Completa nombre, TAG, capitán y Discord del equipo' });
+      if (!Array.isArray(b.players) || b.players.length < 5 || b.players.length > 10) return json(req, 400, { error: 'El equipo debe tener entre 5 y 10 integrantes' });
       const players = b.players.map((p: any) => ({ name: clean(p.name, 60), gameId: clean(p.gameId, 60), discordId: clean(p.discordId, 100), documentNumber: clean(p.documentNumber, 20) }));
-      if (players.some((p: any) => Object.values(p).some(v => !v))) return json(req, 400, { error: 'Completa todos los datos de cada jugador' });
-      if (players.some((p: any) => !/^[0-9]{1,20}$/.test(p.documentNumber))) return json(req, 400, { error: 'El número de identificación debe contener solo dígitos' });
-      if (new Set(players.map((p: any) => p.gameId.toLowerCase())).size !== players.length) return json(req, 400, { error: 'Los ID de juego no pueden repetirse' });
+      if (players.some((p: any) => p.documentNumber && !/^[0-9]{1,20}$/.test(p.documentNumber))) return json(req, 400, { error: 'El número de identificación debe contener solo dígitos' });
+      const gameIds = players.map((p: any) => p.gameId.toLowerCase()).filter(Boolean);
+      if (new Set(gameIds).size !== gameIds.length) return json(req, 400, { error: 'Los ID de juego no pueden repetirse' });
       const changes: Record<string, unknown> = { name, tag, captain, discord, players };
       if (b.logo !== undefined) {
         if (typeof b.logo !== 'string' || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.logo)) return json(req, 400, { error: 'Formato de logo inválido' });
