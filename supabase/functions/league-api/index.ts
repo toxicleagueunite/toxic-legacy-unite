@@ -99,7 +99,12 @@ Deno.serve(async req => {
       if (players.some((p: any) => Object.values(p).some(v => !v))) return json(req, 400, { error: 'Completa todos los datos de cada jugador' });
       if (players.some((p: any) => !/^[0-9]{1,20}$/.test(p.documentNumber))) return json(req, 400, { error: 'El número de identificación debe contener solo dígitos' });
       if (new Set(players.map((p: any) => p.gameId.toLowerCase())).size !== players.length) return json(req, 400, { error: 'Los ID de juego no pueden repetirse' });
-      await db(`/teams?id=eq.${encodeURIComponent(b.id)}`, 'PATCH', { name, tag, captain, discord, players });
+      const changes: Record<string, unknown> = { name, tag, captain, discord, players };
+      if (b.logo !== undefined) {
+        if (typeof b.logo !== 'string' || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.logo)) return json(req, 400, { error: 'Formato de logo inválido' });
+        changes.logo = await uploadLogo(b.logo);
+      }
+      await db(`/teams?id=eq.${encodeURIComponent(b.id)}`, 'PATCH', changes);
       return json(req, 200, await state(true));
     }
     if (req.method === 'POST' && path === '/api/admin/team') {
