@@ -92,7 +92,7 @@ http.createServer(async(req,res)=>{
         const existing=db.prepare('SELECT id,logo FROM teams WHERE id=?').get(b.id);
         if(!existing)return send(res,404,{error:'Equipo no encontrado'});
         if(!name||!tag||!captain||!discord)return send(res,400,{error:'Completa nombre, TAG, capitán y Discord del equipo'});
-        if(!Array.isArray(b.players)||b.players.length<5||b.players.length>10)return send(res,400,{error:'El equipo debe tener entre 5 y 10 integrantes'});
+        if(!Array.isArray(b.players)||b.players.length>10)return send(res,400,{error:'El equipo admite como máximo 10 integrantes'});
         const players=b.players.map(p=>({name:clean(p.name,60),gameId:clean(p.gameId,60),discordId:clean(p.discordId,100),documentNumber:clean(p.documentNumber,20)}));
         if(players.some(p=>p.documentNumber && !/^[0-9]{1,20}$/.test(p.documentNumber)))return send(res,400,{error:'El número de identificación debe contener solo dígitos'});
         const gameIds=players.map(p=>p.gameId.toLowerCase()).filter(Boolean);

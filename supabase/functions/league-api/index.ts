@@ -95,7 +95,7 @@ Deno.serve(async req => {
       const b = await body(req), name = clean(b.name, 60), tag = clean(b.tag, 10), captain = clean(b.captain, 60), discord = clean(b.discord, 100);
       if (!(await db(`/teams?id=eq.${encodeURIComponent(b.id)}&select=id`)).length) return json(req, 404, { error: 'Equipo no encontrado' });
       if (!name || !tag || !captain || !discord) return json(req, 400, { error: 'Completa nombre, TAG, capitán y Discord del equipo' });
-      if (!Array.isArray(b.players) || b.players.length < 5 || b.players.length > 10) return json(req, 400, { error: 'El equipo debe tener entre 5 y 10 integrantes' });
+      if (!Array.isArray(b.players) || b.players.length > 10) return json(req, 400, { error: 'El equipo admite como máximo 10 integrantes' });
       const players = b.players.map((p: any) => ({ name: clean(p.name, 60), gameId: clean(p.gameId, 60), discordId: clean(p.discordId, 100), documentNumber: clean(p.documentNumber, 20) }));
       if (players.some((p: any) => p.documentNumber && !/^[0-9]{1,20}$/.test(p.documentNumber))) return json(req, 400, { error: 'El número de identificación debe contener solo dígitos' });
       const gameIds = players.map((p: any) => p.gameId.toLowerCase()).filter(Boolean);
